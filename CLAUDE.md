@@ -66,9 +66,6 @@ src/
 │   └── UpdateManager.cs, VelopackApp.cs  # Primary public API
 ├── lib-rust/            # Core Rust library
 ├── bins/                # Rust update binaries (update.exe, UpdateNix, UpdateMac)
-├── lib-cpp/             # C++ bindings via cbindgen
-├── lib-nodejs/          # Node.js FFI bindings (neon)
-├── lib-python/          # Python bindings via PyO3
 ├── vpk/                 # CLI tool entry point
 │   ├── Velopack.Core/           # Core CLI abstractions
 │   ├── Velopack.Packaging/      # Base packaging logic
