@@ -58,6 +58,14 @@ public abstract class PackCommand : PlatformCommand
 
     protected Option<bool> NoInstOption { get; private set; }
 
+    public string OutputName { get; private set; }
+
+    protected Option<string> OutputNameOption { get; private set; }
+
+    public string[] ChannelAliases { get; private set; }
+
+    protected Option<string[]> ChannelAliasesOption { get; private set; }
+
     public PackCommand(string name, string description, RuntimeOs targetOs = RuntimeOs.Unknown)
         : base(name, description, targetOs)
     {
@@ -80,6 +88,14 @@ public abstract class PackCommand : PlatformCommand
 
         PackTitleOption = AddOption<string>((v) => PackTitle = v, ["--packTitle"])
             .SetDescription("Display/friendly name for application.")
+            .SetArgumentHelpName("NAME");
+
+        OutputNameOption = AddOption<string>((v) => OutputName = v, ["--outputName"])
+            .SetDescription("File name prefix for created assets (installers, portable bundles, packages). Defaults to the pack id.")
+            .SetArgumentHelpName("NAME");
+
+        ChannelAliasesOption = AddOption<string[]>((v) => ChannelAliases = v, ["--channelAlias"])
+            .SetDescription("Also write a releases feed (full packages only) under this channel name. Can be used multiple times.")
             .SetArgumentHelpName("NAME");
 
         ReleaseNotesOption = AddOption<FileInfo>((v) => ReleaseNotes = v.ToFullNameOrNull(), ["--releaseNotes"])

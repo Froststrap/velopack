@@ -269,7 +269,7 @@ public class WindowsPackCommandRunner : PackageBuilder<WindowsPackOptions, Windo
 
             msiProgress(50);
             
-            var msiName = DefaultName.GetSuggestedMsiName(Options.PackId, Options.Channel, TargetOs);
+            var msiName = DefaultName.GetSuggestedMsiName(string.IsNullOrWhiteSpace(Options.OutputName) ? Options.PackId : Options.OutputName, Options.Channel, TargetOs);
             var msiPath = createAsset(msiName, VelopackAssetType.Msi);
             CompileWixTemplateToMsi(msiProgress, dir, msiPath);
             Log.Info($"MSI created '{Path.GetFileName(msiPath)}'.");

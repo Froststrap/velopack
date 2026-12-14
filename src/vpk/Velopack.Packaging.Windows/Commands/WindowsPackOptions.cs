@@ -24,6 +24,10 @@ public class WindowsPackOptions : WindowsReleasifyOptions, INugetPackCommand, IP
 
     public bool NoInst { get; set; }
 
+    public string OutputName { get; set; }
+
+    public string[] ChannelAliases { get; set; }
+
     public bool NoStub { get; set; }
 
     public string Shortcuts { get; set; } = "Desktop,StartMenuRoot";

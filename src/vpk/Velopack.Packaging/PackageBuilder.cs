@@ -109,6 +109,7 @@ public abstract class PackageBuilder<T, TValidator> : ValidatedCommand<T, TValid
         Options = options;
 
         var assetCache = new BuildAssets(pkgTempDir, channel);
+        var outputName = string.IsNullOrWhiteSpace(options.OutputName) ? packId : options.OutputName;
 
         await Console.ExecuteProgressAsync(
             async (ctx) => {
@@ -133,7 +134,7 @@ public abstract class PackageBuilder<T, TValidator> : ValidatedCommand<T, TValid
                     portableTask = ctx.RunTask(
                         "Building portable package",
                         async (progress) => {
-                            var suggestedName = DefaultName.GetSuggestedPortableName(packId, channel, TargetOs);
+                            var suggestedName = DefaultName.GetSuggestedPortableName(outputName, channel, TargetOs);
                             var path = assetCache.MakeAssetPath(suggestedName, VelopackAssetType.Portable);
                             await CreatePortablePackage(progress, packDirectory, path);
                         });
@@ -146,7 +147,7 @@ public abstract class PackageBuilder<T, TValidator> : ValidatedCommand<T, TValid
                 await ctx.RunTask(
                     $"Building release {packVersion}",
                     async (progress) => {
-                        var suggestedName = DefaultName.GetSuggestedReleaseName(packId, packVersion, channel, false, TargetOs);
+                        var suggestedName = DefaultName.GetSuggestedReleaseName(outputName, packVersion, channel, false, TargetOs);
                         releasePath = assetCache.MakeAssetPath(suggestedName, VelopackAssetType.Full);
                         await CreateReleasePackage(progress, packDirectory, releasePath);
                     });
@@ -156,7 +157,7 @@ public abstract class PackageBuilder<T, TValidator> : ValidatedCommand<T, TValid
                     setupTask = ctx.RunTask(
                         "Building setup package",
                         async (progress) => {
-                            var suggestedName = DefaultName.GetSuggestedSetupName(packId, channel, TargetOs);
+                            var suggestedName = DefaultName.GetSuggestedSetupName(outputName, channel, TargetOs);
                             var path = assetCache.MakeAssetPath(suggestedName, VelopackAssetType.Installer);
                             await CreateSetupPackage(progress, releasePath, packDirectory, path, assetCache.MakeAssetPath);
                         });
@@ -166,7 +167,7 @@ public abstract class PackageBuilder<T, TValidator> : ValidatedCommand<T, TValid
                     await ctx.RunTask(
                         $"Building delta {prev.Version} -> {packVersion}",
                         async (progress) => {
-                            var suggestedName = DefaultName.GetSuggestedReleaseName(packId, packVersion, channel, true, TargetOs);
+                            var suggestedName = DefaultName.GetSuggestedReleaseName(outputName, packVersion, channel, true, TargetOs);
                             var path = assetCache.MakeAssetPath(suggestedName, VelopackAssetType.Delta);
                             var deltaPkg = await CreateDeltaPackage(
                                 progress,
@@ -186,6 +187,7 @@ public abstract class PackageBuilder<T, TValidator> : ValidatedCommand<T, TValid
                         assetCache.MoveBagTo(releaseDir.FullName);
                         assetCache.Write();
                         await ReleaseEntryHelper.UpdateReleaseFilesAsync(releaseDir.FullName, Log).ConfigureAwait(false);
+                        ReleaseEntryHelper.WriteChannelAliasFeeds(releaseDir.FullName, channel, options.ChannelAliases, Log);
                         progress(100);
                     });
             });

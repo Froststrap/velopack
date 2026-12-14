@@ -14,6 +14,8 @@ public class GitHubUploadCommand : GitHubBaseCommand
 
     public bool Merge { get; private set; }
 
+    public string[] ChannelAliases { get; private set; }
+
     public GitHubUploadCommand()
         : base("github", "Upload releases to a GitHub repository.")
     {
@@ -37,5 +39,9 @@ public class GitHubUploadCommand : GitHubBaseCommand
         AddOption<string>((v) => TargetCommitish = v, ["--targetCommitish"])
            .SetDescription("A commitish value for tag (branch or commit SHA).")
            .SetArgumentHelpName("NAME");
+
+        AddOption<string[]>((v) => ChannelAliases = v, ["--channelAlias"])
+            .SetDescription("Also upload the releases feed (full packages only) under this channel name. Can be used multiple times.")
+            .SetArgumentHelpName("NAME");
     }
 }

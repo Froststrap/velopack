@@ -133,6 +133,40 @@ public class ReleaseEntryHelper
         }
     }
 
+    /// <summary>
+    /// Writes <c>releases.{alias}.json</c> for each alias, holding the full packages of <paramref name="channel"/>.
+    /// Used while renaming a channel: installs still on the old name keep finding updates, and move to the new
+    /// channel once they install a package built for it. Deltas are left out, since they patch from the new
+    /// channel's packages, not the ones those installs have.
+    /// </summary>
+    public static void WriteChannelAliasFeeds(string outputDir, string channel, IEnumerable<string>? aliases, ILogger log)
+    {
+        if (aliases == null) return;
+
+        var feedPath = Path.Combine(outputDir, CoreUtil.GetVeloReleaseIndexName(channel));
+        if (!File.Exists(feedPath)) {
+            log.Warn($"No releases feed for channel '{channel}', skipping channel aliases.");
+            return;
+        }
+
+        var feed = SimpleJson.DeserializeObject<VelopackAssetFeed>(File.ReadAllText(feedPath)) ?? new VelopackAssetFeed();
+        var aliasJson = GetAssetFeedJson(GetAliasFeed(feed));
+
+        foreach (var alias in aliases.Where(a => !string.IsNullOrWhiteSpace(a)).Distinct(StringComparer.OrdinalIgnoreCase)) {
+            var aliasName = CoreUtil.GetVeloReleaseIndexName(alias);
+            File.WriteAllText(Path.Combine(outputDir, aliasName), aliasJson);
+            log.Info($"Wrote channel alias feed {aliasName} (channel '{channel}').");
+        }
+    }
+
+    /// <summary>The feed served under a channel alias: only full packages, see <see cref="WriteChannelAliasFeeds"/>.</summary>
+    public static VelopackAssetFeed GetAliasFeed(VelopackAssetFeed feed)
+    {
+        return new VelopackAssetFeed {
+            Assets = (feed.Assets ?? []).Where(a => a.Type == VelopackAssetType.Full).ToArray(),
+        };
+    }
+
     public static IEnumerable<VelopackAsset> MergeAssets(IEnumerable<VelopackAsset> priority, IEnumerable<VelopackAsset> secondary)
     {
 #if NET6_0_OR_GREATER

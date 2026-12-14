@@ -37,6 +37,10 @@ public class OsxPackOptions : OsxBundleOptions, IPackOptions
 
     public string Channel { get; set; }
 
+    public string OutputName { get; set; }
+
+    public string[] ChannelAliases { get; set; }
+
     public string Exclude { get; set; } = @".*\.pdb";
 
     public bool NoDefaultExclude { get; set; }

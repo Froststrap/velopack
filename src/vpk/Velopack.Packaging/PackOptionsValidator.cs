@@ -15,6 +15,10 @@ public class PackOptionsValidator<T> : OptionsValidator<T> where T : class, IPac
         RuleFor(x => x.Icon).MustBeExistingFile();
         RuleFor(x => x.Exclude).MustBeValidRegex();
         RuleFor(x => x.Channel).MustBeValidNuGetId();
+        RuleFor(x => x.OutputName).MustBeValidNuGetId();
+        RuleForEach(x => x.ChannelAliases).NotEmpty().MustBeValidNuGetId()
+            .Must((opt, alias) => !string.Equals(alias, opt.Channel, StringComparison.OrdinalIgnoreCase))
+            .WithMessage("Channel alias '{PropertyValue}' is the same as the channel.");
         RuleFor(x => x.TargetRuntime).MustBeSupportedRid();
         RuleFor(x => x.NoPortable)
             .Must((opt, noPortable) => !(noPortable && opt.NoInst))

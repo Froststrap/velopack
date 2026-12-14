@@ -253,6 +253,14 @@ cross-language type generator were removed.
   - No dialog GUI at all (see "No dialogs" above): Linux `update` went from 8.5 MB to 1.6 MB. The 40 `locales/*.ftl`
     (~600 KB) are only linked where something still formats them (Setup.exe errors, the WiX dll); all 40 are kept.
 - **Versioning:** `develop` is a public-release branch, so versions are plain `1.3.N`.
+- **`--outputName` (pack):** file name prefix for created assets (portable, setup, MSI, full/delta nupkg), defaulting to
+  `--packId`. The pack id stays the app's identity (install/package folders, uninstall key, `sq.version`); clients
+  download whatever `FileName` the feed lists, and local package files are named from the id, so the two can differ.
+- **`--channelAlias` (pack, `upload github`/`upload gitea`, repeatable):** also writes/uploads `releases.{alias}.json`
+  for the channel, with **full packages only** (`ReleaseEntryHelper.GetAliasFeed`). Used to rename a channel: installs
+  on the old name keep finding updates and move to the new channel once they install a package built for it. Deltas
+  are left out because they patch from the new channel's packages. Git uploads build the feed from the build's assets
+  rather than reading local feed files, so the alias has to be passed to `upload` as well as `pack`.
 
 ## Key Conventions
 

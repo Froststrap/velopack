@@ -29,6 +29,9 @@ public class GitReleaseUploadOptions : GitReleaseDownloadOptions
 
     public string TargetCommitish { get; set; }
 
+    /// <summary>Extra channel names to also upload the releases feed under (full packages only).</summary>
+    public string[] ChannelAliases { get; set; }
+
     public bool Merge { get; set; }
 }
 
@@ -189,9 +192,16 @@ public abstract class GitReleaseUploadCommandRunner<TOpt, TValidator>(ILogger lo
 
         // check if there is an existing releasesFile to merge
         var releasesFileName = CoreUtil.GetVeloReleaseIndexName(options.Channel);
-        if (release.AssetNames.Any(a => a == releasesFileName)) {
-            throw new UserInfoException(
-                $"There is already a remote asset named '{releasesFileName}', and merging release files on {client.ProviderName} is not supported.");
+        var aliasFileNames = (options.ChannelAliases ?? [])
+            .Where(a => !string.IsNullOrWhiteSpace(a))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .Select(CoreUtil.GetVeloReleaseIndexName)
+            .ToArray();
+        foreach (var feedName in aliasFileNames.Prepend(releasesFileName)) {
+            if (release.AssetNames.Any(a => a == feedName)) {
+                throw new UserInfoException(
+                    $"There is already a remote asset named '{feedName}', and merging release files on {client.ProviderName} is not supported.");
+            }
         }
 
         // upload all assets (incl packages)
@@ -216,6 +226,22 @@ public abstract class GitReleaseUploadCommandRunner<TOpt, TValidator>(ILogger lo
                 await client.UploadAssetAsync(release, releasesFileName, new MemoryStream(Encoding.UTF8.GetBytes(json)), "application/json");
             },
             "Uploading " + releasesFileName);
+
+        if (aliasFileNames.Length > 0) {
+            var aliasJson = ReleaseEntryHelper.GetAssetFeedJson(ReleaseEntryHelper.GetAliasFeed(feed));
+            foreach (var aliasFileName in aliasFileNames) {
+                await Retry.RetryAsync(
+                    Log,
+                    async () => {
+                        await client.UploadAssetAsync(
+                            release,
+                            aliasFileName,
+                            new MemoryStream(Encoding.UTF8.GetBytes(aliasJson)),
+                            "application/json");
+                    },
+                    $"Uploading {aliasFileName} (alias of channel '{options.Channel}')");
+            }
+        }
 
         if (options.Channel == DefaultName.GetDefaultChannel(RuntimeOs.Windows)) {
             var legacyReleasesContent = ReleaseEntryHelper.GetLegacyMigrationReleaseFeedString(feed);

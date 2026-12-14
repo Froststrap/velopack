@@ -19,6 +19,8 @@ public class GiteaUploadCommand : GiteaBaseCommand
 
     public bool Merge { get; private set; }
 
+    public string[] ChannelAliases { get; private set; }
+
     public GiteaUploadCommand()
         : base("gitea", "Upload releases to a Gitea repository.")
     {
@@ -42,5 +44,9 @@ public class GiteaUploadCommand : GiteaBaseCommand
         AddOption<string>((v) => TargetCommitish = v, ["--targetCommitish"])
            .SetDescription("A commitish value for tag (branch or commit SHA).")
            .SetArgumentHelpName("NAME");
+
+        AddOption<string[]>((v) => ChannelAliases = v, ["--channelAlias"])
+            .SetDescription("Also upload the releases feed (full packages only) under this channel name. Can be used multiple times.")
+            .SetArgumentHelpName("NAME");
     }
 }
