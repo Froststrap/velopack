@@ -1,4 +1,6 @@
-﻿using System.Text;
+﻿#nullable enable annotations
+
+using System.Text;
 using Microsoft.Extensions.Logging;
 using Velopack.Core;
 using Velopack.NuGet;
