@@ -33,6 +33,12 @@ runs:
       uses: actions/setup-dotnet@v6
       with:
         dotnet-version: 11.0.x
+    # Only the .NET 11 SDK/runtime is installed, but the LegacyTestApp fixtures in test/fixtures are prebuilt
+    # framework-dependent net8.0 apps. Let them roll forward onto the installed runtime instead of exiting
+    # with code 150 (framework not found).
+    - name: Allow older apps to run on .NET 11
+      shell: bash
+      run: echo "DOTNET_ROLL_FORWARD=Major" >> "$GITHUB_ENV"
     - name: Set DOTNET_ROOT
       if: inputs.dotnet != 'true'
       shell: bash

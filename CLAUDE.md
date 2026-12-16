@@ -163,7 +163,7 @@ shims that use the real function when present and a Win7 fallback otherwise. Do 
 - A new missing import shows up as setup/update exiting with `0xC0000139` (STATUS_ENTRYPOINT_NOT_FOUND) on Windows 7.
   If it comes from our own code or crates (e.g. xdialog), fix the caller there; shim only what std/windows-core link.
 - CI covers this with the `win7` job in `build-tests.yml`: it boots a Win7 SP1 qcow2 under QEMU/KVM and runs
-  `CrossCompile.RunCrossAppWindows7` over SSH (`VELOPACK_WIN7_SSH=user:password@host:port`). The .NET 8 TestApp
+  `CrossCompile.RunCrossAppWindows7` over SSH (`VELOPACK_WIN7_SSH=user:password@host:port`). The .NET TestApp
   can't run on Win7, so it uses the x64 and x86 rust testapp packages (`-rust` / `-rust-x86` artifact ids; the
   x86 testapp ships as `testapp_x86.exe`, and x86 runs under WOW64 on the x64 VM). Commands run through a scheduled
   task in the desktop session, since Win32-OpenSSH kills a session's child processes (e.g. Update.exe) on exit.
@@ -252,6 +252,12 @@ cross-language type generator were removed.
     a `String`) saves ~50 KB, because formatting the error otherwise links ureq/rustls error code into UpdateMac.
   - No dialog GUI at all (see "No dialogs" above): Linux `update` went from 8.5 MB to 1.6 MB. The 40 `locales/*.ftl`
     (~600 KB) are only linked where something still formats them (Setup.exe errors, the WiX dll); all 40 are kept.
+- **.NET 11 only:** `vpk`, its libraries (`src/vpk/*` except `Velopack.Build`), the test projects and `TestApp` all
+  target `net11.0`, and CI installs only the .NET 11 SDK. The vpk libraries must share vpk's TFM: built for net8.0,
+  `Velopack.Packaging.Windows` bound `X509CertificateLoader` to `Microsoft.Bcl.Cryptography`, which isn't deployed on
+  net11.0, so Azure Trusted Signing failed to load. The `LegacyTestApp` fixtures are prebuilt net8.0 apps; CI sets
+  `DOTNET_ROLL_FORWARD=Major` (`job-setup`) so they run on .NET 11. Locally, set it too if you have no .NET 8 runtime.
+  `lib-csharp` still multi-targets for app consumers.
 - **Versioning:** `develop` is a public-release branch, so versions are plain `1.3.N`.
 - **`--outputName` (pack):** file name prefix for created assets (portable, setup, MSI, full/delta nupkg), defaulting to
   `--packId`. The pack id stays the app's identity (install/package folders, uninstall key, `sq.version`); clients
