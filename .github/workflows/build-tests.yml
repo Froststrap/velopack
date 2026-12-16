@@ -92,6 +92,7 @@ jobs:
       # rust results go to their own folder so the vpk uploads below don't pick them up under the vpk flag
       - name: Test Rust
         run: |
+          mkdir -p ./test/coverage-rust
           cargo llvm-cov nextest --locked --profile ci ${{ matrix.rust_flags }} \
             --cobertura --output-path ./test/coverage-rust/coverage.rust.${{ matrix.os }}.xml
           mv ./test/coverage/junit.rust.xml ./test/coverage-rust/junit.rust.xml
