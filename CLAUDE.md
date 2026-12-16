@@ -258,6 +258,11 @@ cross-language type generator were removed.
   net11.0, so Azure Trusted Signing failed to load. The `LegacyTestApp` fixtures are prebuilt net8.0 apps; CI sets
   `DOTNET_ROLL_FORWARD=Major` (`job-setup`) so they run on .NET 11. Locally, set it too if you have no .NET 8 runtime.
   `lib-csharp` still multi-targets for app consumers.
+- **CI test jobs:** `build-tests.yml` runs one `test` job per OS (clippy, rust tests, every C# suite, cross-compile
+  packing, deployment tests, then the instrumented Pack.Tests run, in that order), and `cross-run` (`needs: test`)
+  runs the cross-compiled apps on Windows/Linux. GitHub's free-plan macOS runners are scarce: with five macOS jobs per
+  push they often never got one. Don't split the per-OS job back up; keep the instrumented run last (its env persists
+  through `GITHUB_ENV`) and the deployment tests before its `cargo clean` (they use the vendored `target/release`).
 - **Versioning:** `develop` is a public-release branch, so versions are plain `1.3.N`.
 - **`--outputName` (pack):** file name prefix for created assets (portable, setup, MSI, full/delta nupkg), defaulting to
   `--packId`. The pack id stays the app's identity (install/package folders, uninstall key, `sq.version`); clients
