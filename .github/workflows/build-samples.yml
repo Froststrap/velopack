@@ -16,7 +16,6 @@ jobs:
       matrix:
         sample:
           - CSharpAvalonia
-          - CSharpMaui
           - RustIced
         os: [windows, ubuntu] #, macos]
         include:
@@ -26,9 +25,6 @@ jobs:
             runner: ubuntu-latest
           #- os: macos
           #  runner: macos-latest
-        exclude:
-          - os: ubuntu
-            sample: CSharpMaui
     runs-on: ${{ matrix.runner }}
     steps:
       - uses: actions/checkout@v7
@@ -41,12 +37,6 @@ jobs:
             8.0.x
             9.0.x
             10.0.x
-      - name: Install MAUI workload (Windows)
-        run: dotnet workload install maui-windows
-        if: ${{ matrix.sample == 'CSharpMaui' && matrix.os == 'windows' }}
-      - name: Install MAUI workload (macOS)
-        run: dotnet workload install maui-maccatalyst
-        if: ${{ matrix.sample == 'CSharpMaui' && matrix.os == 'macos' }}
       - name: Install VPK
         run: dotnet tool install -g --prerelease vpk
       - name: Pack Sample
