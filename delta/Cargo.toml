@@ -1,0 +1,25 @@
+[package]
+name = "velopack_delta"
+description = "Applies Velopack delta packages (zstd patches)"
+version.workspace = true
+authors.workspace = true
+homepage.workspace = true
+repository.workspace = true
+documentation.workspace = true
+keywords.workspace = true
+categories.workspace = true
+license.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish = false
+
+[lib]
+doctest = false
+
+[dependencies]
+velopack_shared.workspace = true
+log.workspace = true
+zstd.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true

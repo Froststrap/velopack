@@ -26,7 +26,7 @@ public sealed record GitLabRelease(string TagName, string? Name, bool UpcomingRe
 /// and guarded by a process-wide <see cref="SemaphoreSlim"/>.
 ///
 /// Field mapping — the created releases are shaped to satisfy BOTH update-source implementations
-/// (<c>src/lib-csharp/Sources/GitlabSource.cs</c> and <c>src/lib-rust/src/sources/gitlab.rs</c>):
+/// (<c>libs/csharp/Sources/GitlabSource.cs</c> and <c>libs/rust/src/sources/gitlab.rs</c>):
 ///   • release.<c>upcoming_release</c>  — both filter this out unless prerelease/upcoming is requested, so
 ///     stable releases are published with <c>released_at</c> in the past (GitLab derives upcoming_release
 ///     from a future released_at).

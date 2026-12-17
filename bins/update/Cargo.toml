@@ -1,0 +1,50 @@
+[package]
+name = "velopack_update"
+description = "The Velopack update binary (Update.exe / UpdateNix / UpdateMac)"
+version.workspace = true
+authors.workspace = true
+homepage.workspace = true
+repository.workspace = true
+documentation.workspace = true
+keywords.workspace = true
+categories.workspace = true
+license.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish = false
+
+[[bin]]
+name = "update"
+path = "src/main.rs"
+
+[dependencies]
+velopack.workspace = true
+velopack_shared.workspace = true
+velopack_apply.workspace = true
+velopack_delta.workspace = true
+velopack_l18n.workspace = true
+log.workspace = true
+clap.workspace = true
+remove_dir_all.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+velopack_install.workspace = true
+velopack_win7_shims.workspace = true
+same-file.workspace = true
+windows = { workspace = true, features = [
+    "Win32_Foundation",
+    "Win32_UI_WindowsAndMessaging",
+] }
+
+[build-dependencies]
+velopack_build_support.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
+serial_test.workspace = true
+zip.workspace = true
+semver.workspace = true
+[target.'cfg(windows)'.dev-dependencies]
+windows = { workspace = true, features = [
+    "Win32_Foundation",
+] }

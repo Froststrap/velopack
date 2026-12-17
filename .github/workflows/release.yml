@@ -1,226 +1,77 @@
-name: Publish Release
+name: Release
+
+# Push a v<version> tag to release. The tag must match [workspace.package] version in the root Cargo.toml, the one
+# version for the Rust binaries and the C# packages. To release: bump that version, run `cargo update -w` so
+# Cargo.lock agrees, commit, then tag the commit (`git tag v1.3.91 && git push origin v1.3.91`).
+# The release is created as a draft so notes can be written before publishing it.
 
 on:
-  workflow_dispatch:
-    inputs:
-      workflow_run_id:
-        description: 'Workflow Run ID to publish'
-        required: true
-        default: ''
-
-env:
-  GH_TOKEN: ${{ github.token }}
+  push:
+    tags: ["v*"]
 
 permissions:
-  contents: write
-  id-token: write
+  contents: read
 
 defaults:
   run:
     shell: bash
 
 jobs:
-  release:
+  check-version:
     runs-on: ubuntu-latest
-    outputs:
-      pkg_version: ${{ steps.version.outputs.pkg_version }}
     steps:
-      - name: Download build version
-        uses: actions/download-artifact@v8
-        with:
-          name: build-version
-          run-id: ${{ github.event.inputs.workflow_run_id }}
-          github-token: ${{ secrets.GITHUB_TOKEN }}
-          path: ./
-
-      - name: Load version from file
-        id: version
-        run: |
-          version=$(cat version.txt | xargs)
-          echo "PKG_VERSION=$version" >> $GITHUB_ENV
-          echo "pkg_version=$version" >> $GITHUB_OUTPUT
-
-      - name: Download vpk
-        uses: actions/download-artifact@v8
-        with:
-          name: packages
-          run-id: ${{ github.event.inputs.workflow_run_id }}
-          github-token: ${{ secrets.GITHUB_TOKEN }}
-          path: ./packages
-
-      - name: Download lib-rust
-        uses: actions/download-artifact@v8
-        with:
-          name: lib-rust
-          run-id: ${{ github.event.inputs.workflow_run_id }}
-          github-token: ${{ secrets.GITHUB_TOKEN }}
-          path: ./lib-rust
-
       - uses: actions/checkout@v7
-        with:
-          path: ./repo
-          fetch-depth: 0
-
-      - name: Checkout release commit
-        working-directory: ./repo
+      - name: Check tag matches Cargo.toml version
         run: |
-          echo $PKG_VERSION
-          COMMIT_HASH=$(gh run view ${{ github.event.inputs.workflow_run_id }} --json headSha -q ".headSha")
-          git checkout $COMMIT_HASH
-
-      - name: Generate Release
-        working-directory: ./repo
-        shell: bash
+          version="$(sed -n -E 's/^version[[:space:]]*=[[:space:]]*"([^"]+)".*/\1/p' Cargo.toml | head -n1)"
+          if [[ "${GITHUB_REF_NAME#v}" != "$version" ]]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match version $version in Cargo.toml"
+            exit 1
+          fi
+      # every build below uses --locked, so fail here with a clear message instead of in each of them
+      - name: Check Cargo.lock matches Cargo.toml
         run: |
-          set -euo pipefail
-
-          current_tag="$(tr -d '[:space:]' < ../version.txt)"
-
-          # Get the previous release tag
-          echo "Detecting previous release tag..."
-          # "<version> <tag> <is prerelease>" for every tag whose version part (before any hyphen) is a plain
-          # dotted version, newest first; other tags are skipped
-          tags="$(git tag --list | while IFS= read -r tag; do
-              version_part="${tag%%-*}"
-              [[ "$version_part" =~ ^[0-9]+\.[0-9]+(\.[0-9]+){0,2}$ ]] || continue
-              [[ "$tag" == *-* ]] && prerelease=1 || prerelease=0
-              printf '%s %s %s\n' "$version_part" "$tag" "$prerelease"
-          done | sort -s -k1,1Vr)"
-
-          latest_prerelease="$(awk '$3 == 1 { print $2; exit }' <<<"$tags")"
-          latest_stable="$(awk '$3 == 0 { print $2; exit }' <<<"$tags")"
-          latest_overall="$(awk 'NR == 1 { print $2 }' <<<"$tags")"
-
-          if [[ "$current_tag" == *-* ]]; then
-              is_current_prerelease=true
-              release_arg="--prerelease"
-              previous_tag="$latest_overall"
-          else
-              is_current_prerelease=false
-              release_arg="--latest"
-              previous_tag="$latest_stable"
+          if ! cargo metadata --locked --format-version 1 > /dev/null; then
+            echo "::error::Cargo.lock is out of date; run 'cargo update -w' after bumping the version and commit it"
+            exit 1
           fi
 
-          echo "Current version is prerelease: $is_current_prerelease"
-          echo "Latest prerelease: $latest_prerelease"
-          echo "Latest stable: $latest_stable"
-          echo "Latest overall: $latest_overall"
-          echo "---"
-          echo "Current tag: $current_tag"
-          echo "Previous tag: $previous_tag"
+  build-rust:
+    needs: check-version
+    uses: ./.github/workflows/build-rust.yml
+    permissions:
+      contents: read
+      actions: write
 
-          # Push the tag to the repository
-          echo "Tagging release commit..."
-          git tag "$current_tag"
-          git push origin "$current_tag"
+  build-packages:
+    needs: build-rust
+    uses: ./.github/workflows/build-packages.yml
 
-          # Generate release notes
-          echo "Generating release notes..."
-          gh api --method POST repos/velopack/velopack/releases/generate-notes \
-              -f tag_name="$current_tag" -f previous_tag_name="$previous_tag" > ../release-notes.json
-          release_name="$(jq -r '.name' ../release-notes.json)"
-          release_body="$(jq -r '.body' ../release-notes.json)"
-
-          # joins lines with newlines, keeping empty ones (a $(printf) would drop trailing empty lines)
-          join_lines() {
-              local joined="" i=0
-              for line in "$@"; do
-                  [ "$i" -gt 0 ] && joined+=$'\n'
-                  joined+="$line"
-                  i=$((i + 1))
-              done
-              printf '%s' "$joined"
-          }
-
-          # Move dependencies to dedicated section
-          shopt -s nocasematch
-          changelog=""
-          dependency_lines=()
-          other_lines=()
-          while IFS= read -r line; do
-              if [[ "$line" == *"Full Changelog"* ]]; then
-                  changelog="$line"
-              elif [[ "$line" == *"@renovate"* ]]; then
-                  dependency_lines+=("$line")
-              else
-                  other_lines+=("$line")
-              fi
-          done <<<"$release_body"
-          shopt -u nocasematch
-
-          release_body="$(join_lines "${other_lines[@]}"; printf x)"; release_body="${release_body%x}"
-          if [ "${#dependency_lines[@]}" -gt 0 ]; then
-              release_body+="## Dependency Updates"$'\n'
-              release_body+=$'\n<details>\n'
-              release_body+=$'\n<summary>Expand to see all changed dependencies</summary>\n\n'
-              release_body+="$(join_lines "${dependency_lines[@]}"; printf x)"; release_body="${release_body%x}"
-              release_body+=$'\n\n</details>\n'
-          fi
-          release_body+=$'\n'"$changelog"
-
-          echo "Release name: $release_name"
-          echo "Release body:"
-          echo "$release_body"
-
-          # Create release
-          echo "Creating release..."
-          notes_file="./RELEASE_NOTES.md"
-          printf '%s\n' "$release_body" > "$notes_file"
-          gh release create "$current_tag" --title "$release_name" --notes-file "$notes_file" "$release_arg" --verify-tag
-
-          # Upload artifacts
-          echo "Uploading artifacts..."
-          gh release upload "$current_tag" ../packages/*.nupkg
-          gh release upload "$current_tag" ../lib-rust/*.crate
-
-  publish-nuget:
-    needs: release
+  release:
+    needs: build-packages
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
-      - name: Download NuGet packages
-        uses: actions/download-artifact@v8
+      - uses: actions/download-artifact@v8
         with:
           name: packages
-          run-id: ${{ github.event.inputs.workflow_run_id }}
-          github-token: ${{ secrets.GITHUB_TOKEN }}
-          path: ./packages
-
-      - name: NuGet login (OIDC)
-        uses: NuGet/login@v1
-        id: login
+          path: release/packages
+      - uses: actions/download-artifact@v8
         with:
-          user: caesay
-
-      - name: Publish NuGet Packages
-        run: |
-          for f in packages/*.nupkg; do
-            dotnet nuget push "$f" -k ${{ steps.login.outputs.NUGET_API_KEY }} -s https://api.nuget.org/v3/index.json --skip-duplicate
-          done
-
-  publish-crate:
-    needs: release
-    runs-on: ubuntu-latest
-    env:
-      PKG_VERSION: ${{ needs.release.outputs.pkg_version }}
-    steps:
-      - name: Download Rust crate
-        uses: actions/download-artifact@v8
+          name: bin-core
+          path: release/bin
+      - uses: softprops/action-gh-release@v3
         with:
-          name: lib-rust
-          run-id: ${{ github.event.inputs.workflow_run_id }}
-          github-token: ${{ secrets.GITHUB_TOKEN }}
-          path: ./lib-rust
-
-      - uses: rust-lang/crates-io-auth-action@v1
-        id: auth
-
-      - name: Publish Rust Crate
-        working-directory: ./lib-rust
-        run: |
-          tar -xzf velopack-$PKG_VERSION.crate
-          cd velopack-$PKG_VERSION
-          rm Cargo.toml.orig
-          rm .cargo_vcs_info.json
-          cargo publish --allow-dirty --no-verify
-        env:
-          CARGO_REGISTRY_TOKEN: ${{ steps.auth.outputs.token }}
+          name: Velopack ${{ github.ref_name }}
+          prerelease: ${{ contains(github.ref_name, '-') }}
+          draft: true
+          fail_on_unmatched_files: true
+          files: |
+            release/packages/vpk.*.nupkg
+            release/packages/Velopack.*.nupkg
+            release/bin/update*.exe
+            release/bin/setup*.exe
+            release/bin/stub*.exe
+            release/bin/UpdateMac_*
+            release/bin/UpdateNix_*

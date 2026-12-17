@@ -9,7 +9,7 @@ namespace Velopack.Deployment.Tests;
 
 /// <summary>
 /// The absolute paths describing a fabricated installed-app layout, in the neutral shape consumed by
-/// every language's <c>VelopackLocatorConfig</c> (see <c>src/lib-rust/src/locator.rs</c>).
+/// every language's <c>VelopackLocatorConfig</c> (see <c>libs/rust/src/locator.rs</c>).
 /// </summary>
 public sealed record LocatorSpec(
     string RootAppDir,

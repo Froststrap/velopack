@@ -8,7 +8,7 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\..\lib-csharp\Velopack.csproj" />
+    <ProjectReference Include="..\..\..\libs\csharp\Velopack.csproj" />
     <ProjectReference Include="..\Velopack.Core\Velopack.Core.csproj" />
   </ItemGroup>
 

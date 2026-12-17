@@ -1,0 +1,41 @@
+[package]
+name = "velopack_setup"
+description = "The Velopack Windows installer (Setup.exe)"
+version.workspace = true
+authors.workspace = true
+homepage.workspace = true
+repository.workspace = true
+documentation.workspace = true
+keywords.workspace = true
+categories.workspace = true
+license.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish = false
+
+[features]
+windows = []
+[[bin]]
+name = "setup"
+path = "src/main.rs"
+required-features = ["windows"]
+[dependencies]
+velopack.workspace = true
+velopack_shared.workspace = true
+velopack_install.workspace = true
+velopack_l18n.workspace = true
+log.workspace = true
+clap.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+velopack_win7_shims.workspace = true
+memmap2.workspace = true
+os_info.workspace = true
+windows = { workspace = true, features = [
+    "Win32_Foundation",
+    "Win32_Security_Cryptography",
+    "Win32_UI_WindowsAndMessaging",
+] }
+
+[build-dependencies]
+velopack_build_support.workspace = true

@@ -47,12 +47,12 @@
     {
       "groupName": "rust crates",
       "matchDatasources": "crate",
-      "matchFileNames": ["Cargo.toml", "src/**"]
+      "matchFileNames": ["**/Cargo.toml"]
     },
     {
       "groupName": "dotnet packages",
       "matchDatasources": "nuget",
-      "matchFileNames": ["src/**"]
+      "matchFileNames": ["src/**", "libs/**"]
     },
     {
       // Microsoft.* / System.* first-party packages get their own group (non-test).
@@ -60,7 +60,7 @@
       // everything else remains in "dotnet packages".
       "groupName": "dotnet microsoft packages",
       "matchDatasources": "nuget",
-      "matchFileNames": ["src/**"],
+      "matchFileNames": ["src/**", "libs/**"],
       "matchPackageNames": ["/^Microsoft\\./i", "/^System\\./i"]
     },
     {

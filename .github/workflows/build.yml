@@ -40,18 +40,3 @@ jobs:
   build-packages:
     needs: [build-rust]
     uses: ./.github/workflows/build-packages.yml
-
-  release:
-    runs-on: ubuntu-latest
-    needs: [build-packages, build-tests, build-samples]
-    if: github.event_name == 'push' && github.ref == 'refs/heads/master'
-    permissions:
-      actions: write
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          fetch-depth: 1
-      - name: Invoke Release Workflow
-        run: gh workflow run release.yml -f workflow_run_id=${{ github.run_id }}
-        env:
-          GH_TOKEN: ${{ github.token }}

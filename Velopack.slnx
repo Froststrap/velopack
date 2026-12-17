@@ -26,7 +26,7 @@
     <Project Path="test/Velopack.TestCommon/Velopack.TestCommon.csproj" />
     <Project Path="test/Velopack.Tests/Velopack.Tests.csproj" />
   </Folder>
-  <Project Path="src/lib-csharp/Velopack.csproj" />
+  <Project Path="libs/csharp/Velopack.csproj" />
   <Project Path="src/vpk/Velopack.Core/Velopack.Core.csproj" />
   <Project Path="src/vpk/Velopack.Deployment/Velopack.Deployment.csproj" />
   <Project Path="src/vpk/Velopack.Flow/Velopack.Flow.csproj" />

@@ -16,7 +16,7 @@ public static class TestApp
 {
     /// <summary>
     /// TestApp reads this file (next to the exe) at runtime and prints its contents for the `test`
-    /// command — the same convention as the rust testapp (src/bins/src/testapp.rs).
+    /// command — the same convention as the rust testapp (bins/testapp/src/main.rs).
     /// </summary>
     public const string TestStringFileName = "test_string.txt";
 
@@ -140,7 +140,7 @@ public static class TestApp
     }
 
     /// <summary>
-    /// Packs the rust testapp (src/bins/src/testapp.rs) for win-x64 or win-x86. It has no .NET runtime dependency
+    /// Packs the rust testapp (bins/testapp/src/main.rs) for win-x64 or win-x86. It has no .NET runtime dependency
     /// and links src/win7-shims, so unlike TestApp its packages can also be installed on Windows 7.
     /// </summary>
     public static void PackRustTestAppWindows(string id, string version, string testString, string releaseDir, ILogger logger,

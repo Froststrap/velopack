@@ -1,0 +1,68 @@
+[package]
+name = "velopack_install"
+description = "Windows install, uninstall, shortcuts, registry and runtime prerequisites for the Velopack binaries"
+version.workspace = true
+authors.workspace = true
+homepage.workspace = true
+repository.workspace = true
+documentation.workspace = true
+keywords.workspace = true
+categories.workspace = true
+license.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish = false
+
+[lib]
+doctest = false
+
+[dependencies]
+velopack_l18n.workspace = true
+log.workspace = true
+thiserror.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+velopack.workspace = true
+velopack_shared.workspace = true
+semver.workspace = true
+strum.workspace = true
+glob.workspace = true
+remove_dir_all.workspace = true
+regex-lite.workspace = true
+rayon.workspace = true
+fs_extra.workspace = true
+fast_image_resize.workspace = true
+image.workspace = true
+libloading.workspace = true
+strsim.workspace = true
+same-file.workspace = true
+winreg.workspace = true
+windows = { workspace = true, features = [
+    "Win32_Foundation",
+    "Win32_Globalization",
+    "Win32_Graphics_Gdi",
+    "Win32_UI_HiDpi",
+    "Win32_UI_Shell",
+    "Win32_UI_Shell_PropertiesSystem",
+    "Win32_UI_WindowsAndMessaging",
+    "Win32_System_Threading",
+    "Win32_System_SystemInformation",
+    "Win32_System_Environment",
+    "Win32_System_Com",
+    "Win32_System_Com_StructuredStorage",
+    "Win32_System_ProcessStatus",
+    "Win32_System_Variant",
+    "Win32_System_ApplicationInstallationAndServicing",
+    "Win32_System_LibraryLoader",
+    "Win32_Storage_EnhancedStorage",
+    "Win32_Storage_FileSystem",
+] }
+
+[build-dependencies]
+velopack_build_support.workspace = true
+
+[dev-dependencies]
+velopack_shared.workspace = true
+
+[target.'cfg(windows)'.dev-dependencies]
+tempfile.workspace = true

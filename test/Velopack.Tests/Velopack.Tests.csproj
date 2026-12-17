@@ -23,7 +23,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\..\src\lib-csharp\Velopack.csproj" />
+    <ProjectReference Include="..\..\libs\csharp\Velopack.csproj" />
   </ItemGroup>
   
 </Project>

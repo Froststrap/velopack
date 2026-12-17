@@ -48,15 +48,6 @@ runs:
     - name: Print dotnet version
       shell: bash
       run: dotnet --info
-    - name: Install NBGV CLI
-      shell: bash
-      run: dotnet tool update -g nbgv
-    - name: Set NBGV Variables
-      shell: bash
-      run: nbgv cloud -a -s GitHubActions
-    - name: Update Project Version
-      shell: bash
-      run: ./.github/set-nbgv-version.sh
     - name: Rust Cache
       if: inputs.rust-cache == 'true'
       uses: Swatinem/rust-cache@v2

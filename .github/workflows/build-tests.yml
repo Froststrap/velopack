@@ -190,7 +190,7 @@ jobs:
       - name: Setup Rust Coverage Instrumentation
         run: cargo llvm-cov show-env | sed "s/='\(.*\)'/=\1/" >> "$GITHUB_ENV"
       - name: Build Instrumented Rust Binaries
-        run: cargo build --locked -p velopack_bins ${{ matrix.rust_flags }}
+        run: cargo build --locked -p velopack_update -p velopack_setup -p velopack_stub -p velopack_testapp ${{ matrix.rust_flags }}
       - name: Test Velopack.Pack.Tests (instrumented)
         run: >-
           dotnet test --project test/Velopack.Pack.Tests/Velopack.Pack.Tests.csproj

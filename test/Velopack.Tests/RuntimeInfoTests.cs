@@ -1,4 +1,4 @@
-﻿using System.Diagnostics;
+﻿using System.Text.RegularExpressions;
 using System.Runtime.InteropServices;
 using Velopack.Util;
 
@@ -6,14 +6,14 @@ namespace Velopack.Tests;
 
 public class RuntimeInfoTests
 {
-    [Fact(Skip = "Sometimes fails in CI")]
-    public void NugetVersionAgreesWithNbgv()
+    [Fact]
+    public void NugetVersionMatchesCargoToml()
     {
-        var args = new List<string> { "get-version", "-v", "NuGetPackageVersion" };
-        var psi = new ProcessStartInfo("nbgv");
-        psi.AppendArgumentListSafe(args, out var _);
-        var current = psi.Output(20_000);
-        Assert.Equal(current, VelopackRuntimeInfo.VelopackNugetVersion.ToString());
+        // the one version for C# and Rust is [workspace.package] version in the root Cargo.toml
+        var cargoToml = File.ReadAllText(Path.Combine(PathHelper.GetProjectDir(), "Cargo.toml"));
+        var match = Regex.Match(cargoToml, "(?m)^version\\s*=\\s*\"([^\"]+)\"");
+        Assert.True(match.Success, "no version line in Cargo.toml");
+        Assert.Equal(match.Groups[1].Value, VelopackRuntimeInfo.VelopackNugetVersion.ToString());
     }
 
     [Fact]

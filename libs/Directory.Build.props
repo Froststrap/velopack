@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project>
+  <!-- The C# library shares the build settings in src/ with the C# vpk until vpk is ported to Rust;
+       then these move here. -->
+  <Import Project="$(MSBuildThisFileDirectory)..\src\Directory.Build.props" />
+</Project>

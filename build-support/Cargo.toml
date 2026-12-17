@@ -1,0 +1,21 @@
+[package]
+name = "velopack_build_support"
+description = "Build-script helpers for the Velopack binaries (version resources, app manifest, delay-loading)"
+version.workspace = true
+authors.workspace = true
+homepage.workspace = true
+repository.workspace = true
+documentation.workspace = true
+keywords.workspace = true
+categories.workspace = true
+license.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish = false
+
+[lib]
+doctest = false
+
+[target.'cfg(windows)'.dependencies]
+semver.workspace = true
+embed-resource.workspace = true

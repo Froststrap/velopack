@@ -57,39 +57,40 @@ copying files into `target/release`.
 
 ## Repository Structure
 
+Flat: every Rust crate is its own root folder, except binaries (`bins/`) and the client libraries apps link
+(`libs/`). One Cargo workspace and one `Cargo.lock` for all of them.
+
 ```
-src/
-├── lib-csharp/          # Core C# library (Velopack NuGet package)
-│   ├── Sources/         # Update sources (Velopack Flow, GitHub, GitLab, Gitea, HTTP, file)
-│   ├── Locators/        # Platform-specific app locators (Windows, Linux, OSX)
-│   ├── NuGet/           # Package handling (ZipPackage, PackageManifest)
-│   └── UpdateManager.cs, VelopackApp.cs  # Primary public API
-├── lib-rust/            # Core Rust library
-├── bins/                # Rust update binaries (update.exe, UpdateNix, UpdateMac)
-├── vpk/                 # CLI tool entry point
-│   ├── Velopack.Core/           # Core CLI abstractions
-│   ├── Velopack.Packaging/      # Base packaging logic
-│   ├── Velopack.Packaging.Windows/  # MSI, setup.exe (Handlebars templates)
-│   ├── Velopack.Packaging.Unix/     # AppImage, tarball
-│   ├── Velopack.Deployment/     # Upload to GitHub, S3, Azure, etc.
-│   ├── Velopack.Flow/           # Application flow/orchestration
-│   └── Velopack.Vpk/           # CLI entry using System.CommandLine
-└── wix-dll/             # WiX MSI integration
-test/
-├── Velopack.Tests/              # Core library unit tests
-├── Velopack.Packaging.Tests/    # Packaging/CLI tests
-├── Velopack.CommandLine.Tests/  # CLI command parsing tests
-├── Velopack.Deployment.Tests/   # vpk destination + cross-language update-source tests (docker stack)
-├── TestApp/                     # Test application used by integration tests
-├── fixtures/                    # Test fixture files
-├── PathHelper.cs                # Shared test utilities (linked into all test projects)
-└── GlobalUsings.cs              # Shared usings (linked into all test projects)
-samples/                         # Example apps (C#, Rust)
+Cargo.toml               # the workspace; [workspace.package] version is THE version (see "Versioning")
+bins/                    # one crate per binary (package velopack_<name>)
+├── update/              # update / Update.exe / UpdateNix / UpdateMac; tests/ = install/apply/uninstall E2E
+├── setup/               # Setup.exe (Windows only, `windows` feature)
+├── stub/                # app launcher stub (Windows only, `windows` feature)
+├── testapp/             # rust test app for the integration tests
+├── wix-dll/             # velopack_wix.dll, the MSI custom action (cdylib)
+└── mksquashfs/          # source of vendor/mksquashfs.exe; not a default member (C compression deps)
+libs/                    # libraries apps integrate with
+├── csharp/              # C# library (Velopack NuGet package)
+└── rust/                # Rust library (`velopack` crate)
+shared/                  # velopack_shared: error type (bail!/err!), fastzip, process + Windows path helpers
+install/                 # velopack_install: Windows install/uninstall, shortcuts, registry, runtimes, splash
+apply/                   # velopack_apply: the update binary's apply/start commands
+delta/                   # velopack_delta: zstd delta patching
+l18n/                    # velopack_l18n + locales/*.ftl
+win7-shims/              # velopack_win7_shims
+build-support/           # build-script helper: Windows version resources, app manifest, delay-loading
+src/vpk/                 # C# vpk (CLI + packaging + deployment); src/Directory.Build.* are shared with libs/csharp
+test/                    # C# test projects, TestApp, fixtures
+samples/                 # Example apps (C#, Rust)
 ```
+
+Dependency rules: binaries depend only on root/`libs/` crates, never on each other. Shipped binaries (`update`,
+`setup`, `stub`, `wix-dll`) never depend on vpk code. `libs/rust` depends on no sibling crate. Windows-only crates and
+modules are gated with `cfg(target_os = "windows")` and their deps sit under `[target.'cfg(windows)'.dependencies]`.
 
 ## Architecture
 
-**Core libraries**: `lib-csharp` and `lib-rust` are the two core libraries and must be kept in sync. The libraries invoke the update binaries (`src/bins/` — e.g. `update.exe`) to perform actual install/update operations.
+**Core libraries**: `libs/csharp` and `libs/rust` are the two core libraries and must be kept in sync. The libraries invoke the update binaries (`bins/` — e.g. `update.exe`) to perform actual install/update operations.
 
 **Backwards compatibility**: Changes to the CLI/binaries must be backwards compatible, because older library versions shipped with apps in the field may call newer executables.
 
@@ -125,7 +126,7 @@ The `vpk pack` command (`PackageBuilder<T>` in `Velopack.Packaging`) runs platfo
 On bash, `{{file}}` is replaced with `'\''`-escaped single-quoted paths, closing any `"`/`'` string the
 placeholder sits in so each path stays one word. Do not reintroduce template escaping.
 
-## No dialogs; update failures go to the app (src/l18n)
+## No dialogs; update failures go to the app (l18n)
 
 The Setup/Update binaries show **no GUI** (xdialog was removed: on Linux alone it was ~200 crates and ~6.8 MB of the
 8.5 MB `update`). `velopack_l18n` keeps the old function names so callers are unchanged:
@@ -136,7 +137,7 @@ The Setup/Update binaries show **no GUI** (xdialog was removed: on Linux alone i
 - Only exception: a **Setup** error on Windows is shown in a plain localized `MessageBoxW` (unless `--silent`), so a
   failed install is not invisible. Translations are therefore still compiled into Setup.exe and the WiX dll only.
 - **Update failures:** `commands::apply` writes `{packagesDir}/.velopack_update_failed.json` (`{"version", "message"}`,
-  `lib-rust/src/update_failure.rs`) before restarting the old version. `VelopackApp` consumes it on the next start and
+  `libs/rust/src/update_failure.rs`) before restarting the old version. `VelopackApp` consumes it on the next start and
   calls `on_update_failed` (Rust) / `OnUpdateFailed` (C#, `UpdateFailure.cs`) once; while a failure is pending,
   auto-apply on startup is skipped so the app can report it instead of exiting again. Keep both readers in sync.
 - The command line (`apply`, `start`, `patch`, `uninstall`, `update-self`, `--silent`, …) is unchanged: older
@@ -148,7 +149,7 @@ Our x86/x64 final artifacts — the binaries (update/setup/stub/testapp) and vel
 keep working on Windows 7. They are built on stable for the regular `*-pc-windows-msvc` targets, whose std statically
 imports five Win8+ functions (`WaitOnAddress`/`WakeByAddressSingle`/`WakeByAddressAll`, `ProcessPrng`,
 `GetSystemTimePreciseAsFileTime`), and windows-core links `CoTaskMemAlloc`/`CoTaskMemFree`/`CoCreateFreeThreadedMarshaler`
-from `combase.dll` (Windows 8+; Windows 7 has them in ole32). `src/win7-shims` (`velopack_win7_shims::link_win7_shims!()`, invoked in the root of
+from `combase.dll` (Windows 8+; Windows 7 has them in ole32). `win7-shims` (`velopack_win7_shims::link_win7_shims!()`, invoked in the root of
 each of those crates) defines the `__imp_` symbols for them via `global_asm!`, so the imports vanish and calls go through
 shims that use the real function when present and a Win7 fallback otherwise. Do not move back to the tier 3
 `*-win7-windows-msvc` targets (nightly + `-Z build-std` only, and they break on nightly).
@@ -157,7 +158,7 @@ shims that use the real function when present and a Win7 fallback otherwise. Do 
 - A new such artifact invokes `link_win7_shims!()` in its own root: the symbols have to be in the final crate's own
   object (an rlib definition loses to the import library), and `global_asm!` keeps them out of a cdylib's export
   table, unlike `#[export_name]`.
-- If a new Rust version makes std import another Win8+ function, add a shim for it in `src/win7-shims` (both arch
+- If a new Rust version makes std import another Win8+ function, add a shim for it in `win7-shims` (both arch
   variants of the macro; x86 symbols are stdcall-decorated, e.g. `__imp__WaitOnAddress@16`).
 - Never statically import Windows 8+ APIs; resolve them at runtime with `libloading` (see `splash.rs`/`mitigate.rs`).
 - A new missing import shows up as setup/update exiting with `0xC0000139` (STATUS_ENTRYPOINT_NOT_FOUND) on Windows 7.
@@ -212,14 +213,19 @@ Node.js/TypeScript and C++ bindings (`lib-python`, `lib-nodejs`, `lib-cpp`), the
 cross-language type generator were removed.
 - **Embedded mode:** when `.git/HEAD` doesn't exist (submodule checkout or a plain source tree, e.g. nix),
   `src/Directory.Build.props` sets `VelopackEmbedded=true`:
-  - NBGV reads the version from `version.json` without git (`NBGV_GitEngine=Disabled`).
   - SourceLink is skipped and no NuGet package is generated.
-  - `lib-csharp` builds only `net11.0`.
+  - `libs/csharp` builds only `net11.0`.
   - To pack from such a checkout anyway, pass `-p:VelopackEmbedded=false`.
-- **Releases:** `.github/workflows/github-release.yml` (manual):
-  - Builds the update binaries: Windows x86/x64 (+ `velopack_wix` dll), `UpdateMac_x64`, `UpdateMac_arm64`, `UpdateNix_x64`, `UpdateNix_arm64`.
-  - Packs them into `vpk.<ver>.nupkg`. Only binaries that were built are packed (`Exists` conditions in `Directory.Build.targets`).
-  - Publishes the `vpk` and `Velopack` nupkgs to a release tagged `v<ver>`; the `v` prefix avoids clashing with upstream's plain version tags.
+- **Versioning:** one hand-set version, `[workspace.package] version` in the root `Cargo.toml`, for every Rust crate and
+  (read by `src/Directory.Build.props`) the C# packages. No Nerdbank.GitVersioning. To bump: edit it, run
+  `cargo update -w` so `Cargo.lock` agrees (CI builds use `--locked`), commit.
+- **Releases:** `.github/workflows/release.yml`, on pushing a `v<version>` tag (the `v` prefix avoids clashing with
+  upstream's plain version tags):
+  - Fails unless the tag equals the `Cargo.toml` version and `Cargo.lock` is current.
+  - Runs `build-rust.yml` (all update binaries) and `build-packages.yml` (`vpk` + `Velopack` nupkgs; only binaries
+    that were built are packed, via `Exists` conditions in `Directory.Build.targets`).
+  - Creates a **draft** GitHub release (prerelease if the tag has a `-`) with the two nupkgs and the update/setup/stub
+    exes, `UpdateMac_*` and `UpdateNix_*`. Publish it by hand after writing notes.
 - **macOS update binary is per-architecture** (no universal/lipo binary): vendor has `UpdateMac_x64` and `UpdateMac_arm64`.
   `vpk pack` on macOS takes the arch from `--runtime osx-x64|osx-arm64`, otherwise from the main executable's Mach-O header
   (`BinDetect.GetMachOArchitecture`); a universal main executable needs an explicit `--runtime`. Inside the app bundle the
@@ -237,9 +243,9 @@ cross-language type generator were removed.
     for our locales, Traditional Chinese (zh-HK/zh-MO/zh-Hant → zh-TW), is mapped explicitly in `l18n/src/localization.rs`.
   - No single-use helper crates where std or a few lines do (e.g. `LazyLock` instead of `lazy_static`, our own
     `format_disk_space` instead of `pretty-bytes-rust`).
-  - No `anyhow`: the bins use `velopack_bins::shared::error` (`Error`, `Result`, `Context`, `bail!`, `err!`), which keeps
+  - No `anyhow`: the bins use `velopack_shared::error` (`Error`, `Result`, `Context`, `bail!`, `err!`), which keeps
     the wrapped error so `downcast_ref` still finds `io::Error`/`clap::Error`/`SetupError` through added context.
-    `lib-rust` and `wix-dll` return `velopack::Error`; `l18n` returns its own `ElevationRefused`.
+    `libs/rust` and `wix-dll` return `velopack::Error`; `l18n` returns its own `ElevationRefused`.
   - Froststrap builds UpdateMac/UpdateNix with `-Z build-std=std,panic_abort -Z build-std-features=optimize_for_size`
     (nightly + `rust-src`, see its xtask `build_update_binaries`): UpdateMac arm64 1.22 MB -> 0.96 MB. Adding
     `-Zunstable-options -Cpanic=immediate-abort` saves another ~100 KB but panics then bypass `log-panics` entirely.
@@ -257,13 +263,12 @@ cross-language type generator were removed.
   `Velopack.Packaging.Windows` bound `X509CertificateLoader` to `Microsoft.Bcl.Cryptography`, which isn't deployed on
   net11.0, so Azure Trusted Signing failed to load. The `LegacyTestApp` fixtures are prebuilt net8.0 apps; CI sets
   `DOTNET_ROLL_FORWARD=Major` (`job-setup`) so they run on .NET 11. Locally, set it too if you have no .NET 8 runtime.
-  `lib-csharp` still multi-targets for app consumers.
+  `libs/csharp` still multi-targets for app consumers.
 - **CI test jobs:** `build-tests.yml` runs one `test` job per OS (clippy, rust tests, every C# suite, cross-compile
   packing, deployment tests, then the instrumented Pack.Tests run, in that order), and `cross-run` (`needs: test`)
   runs the cross-compiled apps on Windows/Linux. GitHub's free-plan macOS runners are scarce: with five macOS jobs per
   push they often never got one. Don't split the per-OS job back up; keep the instrumented run last (its env persists
   through `GITHUB_ENV`) and the deployment tests before its `cargo clean` (they use the vendored `target/release`).
-- **Versioning:** `develop` is a public-release branch, so versions are plain `1.3.N`.
 - **`--outputName` (pack):** file name prefix for created assets (portable, setup, MSI, full/delta nupkg), defaulting to
   `--packId`. The pack id stays the app's identity (install/package folders, uninstall key, `sq.version`); clients
   download whatever `FileName` the feed lists, and local package files are named from the id, so the two can differ.
@@ -277,7 +282,7 @@ cross-language type generator were removed.
 
 - **Do not `cd` to the repo root** — you are already there. Never prefix commands with `cd /c/Source/velopack &&`. You may `cd` into a subdirectory only if genuinely needed.
 - **Test framework**: xunit v3. Test helpers in `test/PathHelper.cs` — use `PathHelper.GetFixturesDir()` for test fixture paths and `PathHelper.IsCI` to detect CI.
-- **Versioning**: Nerdbank.GitVersioning (NBGV) — version derived from git height, not manually set.
+- **Versioning**: hand-set in the root `Cargo.toml` (see "Fork-specific setup").
 - **Assembly signing**: All assemblies signed with `src/Velopack.snk`.
 - **Build output**: Goes to `build/{Configuration}/{TargetFramework}/` (not default `bin/`).
 - **Rust output**: `target/debug/` or `target/release/`.
@@ -289,9 +294,9 @@ cross-language type generator were removed.
 - **Rust formatting**: Always run `rustfmt` on Rust files after finishing edits, with
   `--config indent_style=Block,format_strings=false`: `rustfmt.toml` enables unstable options that only nightly rustfmt
   applies, and the code is formatted without them, so plain nightly `rustfmt` reformats whole files.
-  `src/bins/src/windows/runtimes.rs` is hand-formatted; don't run rustfmt on it.
+  `install/src/runtimes.rs` is hand-formatted; don't run rustfmt on it.
 - **Checking Windows/Linux code from macOS** (needs nightly + `rust-src`; C build scripts are skipped via `links` overrides):
-  `cargo check -Z build-std=std,panic_abort --target x86_64-pc-windows-msvc -p velopack_bins --features windows -p velopack_wix
+  `cargo check -Z build-std=std,panic_abort --target x86_64-pc-windows-msvc --features windows --all-targets
   --config 'target.x86_64-pc-windows-msvc.zstd.rustc-link-lib=[]' --config 'target.x86_64-pc-windows-msvc.ring_core_0_17_14_.rustc-link-lib=[]'`
 - **Scripts are bash only** — no `.bat`/`.cmd`/`.ps1`, in the repo or inline in workflows. On Windows they run
   under Git Bash (it ships with Git for Windows and is the `bash` on GitHub's Windows runners).

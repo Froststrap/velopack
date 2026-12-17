@@ -1,0 +1,29 @@
+[package]
+name = "velopack_testapp"
+description = "Rust test app used by the Velopack integration tests"
+version.workspace = true
+authors.workspace = true
+homepage.workspace = true
+repository.workspace = true
+documentation.workspace = true
+keywords.workspace = true
+categories.workspace = true
+license.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish = false
+
+[[bin]]
+name = "testapp"
+path = "src/main.rs"
+
+[dependencies]
+velopack.workspace = true
+velopack_shared.workspace = true
+simplelog.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+velopack_win7_shims.workspace = true
+
+[build-dependencies]
+velopack_build_support.workspace = true

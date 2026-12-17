@@ -5,4 +5,4 @@ coverage:
 
 ignore:
   - "**/*.g.cs"
-  - "src/bins/src/testapp.rs"
+  - "bins/testapp/src/main.rs"
